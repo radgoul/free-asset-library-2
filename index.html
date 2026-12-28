@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c2027">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="list.json" as="fetch" crossorigin>
+<title>Free asset library</title>
+<meta name="description" content="Free 3D models, clothes, sounds and game art, with credits and licences.">
+<style>
+:root{--bg:#15181d;--panel:#1c2027;--card:#232831;--shelf:#2d333e;--line:#363d49;--text:#e8eaee;--dim:#a0a8b5;--hot:#ffc53d;--hot-ink:#2a1e00;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif;height:100vh;display:grid;grid-template:auto 1fr/230px 1fr;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+header{grid-column:1/-1;display:flex;gap:12px;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0;width:202px;flex:none}
+#q{flex:1;min-width:0;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+select,.btn{padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+a.btn{color:inherit;text-decoration:none}a.btn.main{color:var(--hot-ink)}.btn:hover{background:var(--shelf)}
+.btn.main{background:var(--hot);border-color:var(--hot);color:var(--hot-ink);font-weight:600}
+nav{overflow:auto;padding:12px 8px 30px;background:var(--panel);border-right:1px solid var(--line)}
+nav h2{font-size:13px;color:var(--dim);font-weight:600;margin:16px 8px 4px}
+nav h2:first-child{margin-top:0}
+nav button{display:flex;justify-content:space-between;gap:8px;width:100%;border:0;background:none;text-align:left;padding:5px 8px;border-radius:6px}
+.sub{margin:0 0 6px 12px;border-left:1px solid var(--line)}nav button:hover{background:var(--card)}
+nav button[aria-pressed=true]{background:var(--shelf);box-shadow:inset 3px 0 var(--hot)}
+nav button span:last-child{color:var(--dim);font-variant-numeric:tabular-nums}
+nav button span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{overflow:auto;padding:14px 16px 60px}
+#count{color:var(--dim);margin:0 0 10px;min-height:1.5em}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.card{border:1px solid transparent;border-radius:10px;background:var(--card);padding:0;text-align:left;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.card:hover{border-color:var(--dim)}
+.cell{position:relative;min-width:0;display:grid}
+.heart{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;border-radius:50%;background:#15181dcc;display:grid;place-items:center;padding:0}
+.heart:hover{background:#15181d}
+.heart svg,.fav svg{width:21px;height:21px;fill:none;stroke:var(--text);stroke-width:2;display:block}
+[data-fav][aria-pressed=true] svg{fill:#ff5d7a;stroke:#ff5d7a}
+.fav{display:flex;gap:7px;align-items:center}
+#mine[aria-pressed=true]{background:var(--shelf);box-shadow:inset 0 -3px var(--hot)}
+#favbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}#favbar[hidden]{display:none}#favbar p{margin:0;flex-basis:100%}
+.pic{height:158px;background:var(--shelf);display:grid;place-items:center;color:var(--dim);overflow:hidden}
+.pic img,.pic video{width:100%;height:158px;object-fit:contain;display:block}
+.cap{padding:8px 10px 10px;min-width:0}
+.cap b{display:block;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap small{display:block;color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog{border:0;padding:0;margin:0 0 0 auto;height:100vh;max-height:none;width:min(720px,100vw);max-width:none;background:var(--panel);color:var(--text);border-left:1px solid var(--line)}
+dialog::backdrop{background:#0009}
+.top{position:sticky;top:0;z-index:2;background:var(--panel);display:flex;gap:10px;align-items:start;justify-content:space-between;padding:16px 20px 10px}
+.top h2{margin:0;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+.top p{margin:2px 0 0;color:var(--dim)}
+.in{padding:0 20px 50px}
+#stage{position:relative;background:var(--shelf);border-radius:10px;height:380px;display:grid;place-items:center;overflow:hidden;color:var(--dim)}
+#stage img,#stage video{max-width:100%;max-height:380px;display:block}
+#stage canvas{display:block;touch-action:none}
+#stage .btn{position:absolute;bottom:12px;left:50%;transform:translateX(-50%)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+h3{font-size:15px;margin:22px 0 6px}
+dl{display:grid;grid-template-columns:150px 1fr;margin:0;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+dt,dd{background:var(--panel);margin:0;padding:6px 10px;overflow-wrap:anywhere}
+dt{color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips>*{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--hot);color:var(--hot-ink);border-color:var(--hot)}
+.f{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.f div{flex:1;min-width:0}
+.f code{display:block;font:13px/1.4 Consolas,monospace;overflow-wrap:anywhere}
+.f small{color:var(--dim)}
+dd a{color:var(--hot)}details{margin-top:8px}summary{cursor:pointer;color:var(--dim)}
+audio{width:100%;margin:4px 0}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--hot);color:var(--hot-ink);padding:10px 16px;border-radius:8px;font-weight:600;border:0;margin:0;inset:auto auto 20px 50%}
+#tabs,#chips,#shelves{display:none}
+.cell{content-visibility:auto;contain-intrinsic-size:auto 220px}
+#sheet{display:none}
+/* phones: an app of its own. Computers keep the layout above */
+@media(max-width:820px){
+html:has(dialog[open]){overflow:hidden}
+body{display:block;height:auto;min-height:100dvh;overflow:visible;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+h1,#mine,#side:not(#sheet *),header>.btn{display:none}
+header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr 44px;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 0;border:0;transition:transform .2s}
+header.away{transform:translateY(-100%)}
+#q{height:44px;border-radius:22px;padding:0 16px;width:100%}
+#sort{appearance:none;width:44px;height:44px;padding:0;border-radius:22px;color:transparent;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8eaee' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 7h14M8 12h8M10.5 17h3'/%3E%3C/svg%3E") center/22px no-repeat}
+#sort option{color:var(--text)}
+#chips{display:flex;gap:8px;grid-column:1/-1;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px 8px;overscroll-behavior-x:contain}
+#chips::-webkit-scrollbar,.strip::-webkit-scrollbar{display:none}
+#chips button{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+#chips button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+main{overflow:visible;padding:8px 12px calc(84px + env(safe-area-inset-bottom))}
+#count{margin:4px 0 8px;font-size:14px}
+#grid,#grid2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pic,.pic img,.pic video{height:auto;aspect-ratio:1;width:100%}
+.cap{padding:6px 7px 8px}.cap b{font-size:13px}.cap small{display:none}
+.cell{contain-intrinsic-size:auto 146px}
+.heart,.heart:hover{top:0;right:0;width:44px;height:44px;background:radial-gradient(circle,#15181dcc 14px,#0000 14.5px)}.heart svg{width:16px;height:16px}
+#shelves{display:block}#shelves:empty{display:none}
+.shelf{content-visibility:auto;contain-intrinsic-size:auto 178px;margin-bottom:8px}
+.shelf>button{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:12px;border:0;background:none;padding:0;text-align:left}
+.shelf>button b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shelf>button span{color:var(--dim);font-size:14px;flex:none}
+.strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;overscroll-behavior-x:contain}
+.strip .cell{flex:0 0 102px;content-visibility:visible}
+#shelves h2{font-size:16px;margin:22px 0 0}
+#tabs{position:fixed;z-index:6;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{border:0;background:none;height:58px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:12px;color:var(--dim)}
+#tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#tabs button[aria-current=true]{color:var(--hot);font-weight:600}
+#sheet[open]{display:block}
+#sheet{inset:auto 0 0;margin:0;width:100%;height:auto;max-height:82dvh;border:0;border-radius:16px 16px 0 0;overflow:auto;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
+#sheet .grab{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:10px 12px 6px 16px}#sheet .grab b{font-size:18px}
+#sheet>.btn{display:block;margin:0 16px 20px;text-align:center}
+nav{border:0;padding:0 8px 16px;overflow:visible}nav .types,nav h2{display:none}nav button{min-height:46px;align-items:center;font-size:16px}
+dialog{width:100%;border:0;height:100dvh;overscroll-behavior:contain}
+.top{padding:calc(8px + env(safe-area-inset-top)) 12px 8px 16px;align-items:center}.top h2{font-size:18px}.top p{font-size:13px}.top>div{min-width:0}
+.top .fav{width:44px;height:44px;padding:0;justify-content:center;flex:none}.top .fav span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}#shut{height:44px}
+.in{padding:0 16px 40px}#stage{height:min(44dvh,340px)}#stage img,#stage video{max-height:min(44dvh,340px)}
+.row .btn{flex:1;text-align:center;min-height:46px;display:grid;place-items:center}
+dl{grid-template-columns:110px 1fr}#toast{bottom:84px}
+@starting-style{#sheet[open]{transform:translateY(40%)}dialog#box[open]{transform:translateX(30%)}}
+#sheet[open],#box[open]{transform:none;transition:transform .2s ease-out}
+}
+@media(min-width:560px) and (max-width:820px){#grid,#grid2{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./three/three.module.js"}}</script>
+</head>
+<body>
+<header>
+  <h1>Free asset library</h1>
+  <input id="q" type="search" placeholder="Search, for example: rigged bonkler" aria-label="Search the assets">
+  <select id="sort" aria-label="Sort by"><option value="best">Best match</option><option value="name">Name</option><option value="big">Biggest file</option><option value="tri">Most triangles</option><option value="light">Fewest triangles</option></select>
+  <div id="chips" role="group" aria-label="Quick filters"></div>
+  <button class="btn fav" id="mine" aria-pressed="false"></button>
+  <span id="everything" style="display:flex;gap:8px"><a class="btn" href="https://github.com/radgoul/free-asset-library">Files 1</a><a class="btn" href="https://github.com/radgoul/free-asset-library-2">Files 2</a></span>
+</header>
+<nav id="side" aria-label="Filters"></nav>
+<main id="main"><div id="shelves"></div><p id="count" role="status"></p><div id="favbar" hidden></div><div id="grid"></div></main>
+<dialog id="sheet" aria-label="Collections"><div class="grab"><b>Collections</b><button class="btn" id="down">Close</button></div></dialog>
+<div id="tabs" role="navigation" aria-label="Main">
+  <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Browse</button>
+  <button data-tab="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4zM6 5.500h12M8 2h8"/></svg>Collections</button>
+  <button data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500 4.200 12.800a5 5 0 0 1 7.100-7.100l.7.700.7-.7a5 5 0 0 1 7.100 7.100z"/></svg><span>Favorites</span></button>
+</div>
+<dialog id="box" aria-labelledby="ttl"></dialog>
+<div id="toast" popover="manual"></div>
+<script type="module">
+const $=s=>document.querySelector(s), E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'), N=n=>Number(n).toLocaleString('en');
+const HOME=location.pathname.replace(/[^/]*$/,'').replace(/-\d+\/$/,'/').slice(0,-1), AT=a=>HOME+(a?.b>1?'-'+a.b:'')+'/', BIG='https://github.com/radgoul/free-asset-library/releases/download/', KINDS=['3D model','Game art','Picture','Screenshot','Video','Music','Sound','Build'];
+const PLURAL={'3D model':'3D models','Picture':'Pictures','Screenshot':'Screenshots','Video':'Videos','Sound':'Sounds','Build':'Builds'};
+const size=b=>b>1e9?(b/1e9).toFixed(1)+' GB':b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+const metres=m=>m>=1?+m.toFixed(2)+' m':m>=.01?+(m*100).toFixed(1)+' cm':+(m*1000).toFixed(1)+' mm';
+const secs=s=>s>=60?Math.floor(s/60)+' min '+Math.round(s%60)+' s':s+' s';
+let all=[], hits=[], shown=0, F={kind:'',group:'',rig:false,clip:false,slot:'',fav:''}, stamp=0;
+// ---- phones: rows of picks, a sheet with collections, and a Back button that closes one thing at a time
+const phone=matchMedia('(max-width:820px)'), COL='group' in F?'group':'project', layers=[]; let homeY=0;
+const layer=(n,f)=>{if(!phone.matches||layers.some(l=>l.n==n))return;layers.push({n,f});history.pushState({d:layers.length},'')};
+const drop=n=>{if(layers.at(-1)?.n!=n)return false;history.back();return true};
+history.replaceState({d:0},'');
+addEventListener('popstate',e=>{if(!e.state)return history.replaceState({d:layers.length},'');const d=e.state.d||0;      // no state: a link was pasted, go() opens it
+  while(layers.length>d)layers.pop().f()});
+const address=u=>history.replaceState(history.state,'',u);
+const busy=()=>!!($('#q').value.trim()||Object.values(F).some(Boolean));
+const scrollY0=()=>phone.matches?scrollY:$('#main').scrollTop, scrollTo0=y=>phone.matches?scrollTo(0,y):$('#main').scrollTop=y;
+function reset(){if(!busy())return;for(const k in F)F[k]=typeof F[k]=='boolean'?false:'';$('#q').value='';home='';address(location.pathname);draw();hearts();const y=homeY;while(shown<hits.length&&document.documentElement.scrollHeight<y+innerHeight)more();scrollTo0(y)}
+function phoneView(){
+  const on=busy(), sh=$('#shelves'); if(!phone.matches){sh.innerHTML='';return}
+  if(on){if(layers.at(-1)?.n=='sheet'&&!layers.some(l=>l.n=='view'))layers[layers.length-1]={n:'view',f:reset};else layer('view',reset)}else drop('view');
+  for(const t of document.querySelectorAll('[data-tab]'))t.setAttribute('aria-current',t.dataset.tab==(F.fav?'mine':F[COL]?'sheet':'home'));
+  const c=(f,v,t,p)=>`<button data-f="${f}" data-v="${E(v)}" aria-pressed="${p}">${E(t)}</button>`, k=new Set(all.filter(a=>match(a,'kind')).map(a=>a.kind));
+  $('#chips').innerHTML=(on?'<button data-f="all" aria-label="Clear filters">✕ Clear</button>':'')+(F[COL]?c(COL,F[COL],F[COL],true)+[...new Set(all.filter(a=>match(a,'slot')&&a.slot).map(a=>a.slot))].sort().map(x=>c('slot',x,x[0].toUpperCase()+x.slice(1),F.slot==x)).join(''):KINDS.filter(x=>k.has(x)).map(x=>c('kind',x,PLURAL[x]||x,F.kind==x)).join(''))+c('rig',true,'Rigged',F.rig)+c('clip',true,'Animated',F.clip);
+  if(on||!all.length){sh.innerHTML='';return}
+  const g=new Map();for(const a of hits)g.has(a[COL])?g.get(a[COL]).push(a):g.set(a[COL],[a]);
+  sh.innerHTML=[...g].map(([n,l])=>{const p=l.filter(a=>a.pic),q=p.length?p:l,m=Math.min(12,q.length);return `<section class="shelf"><button data-f="${COL}" data-v="${E(n)}"><b>${E(n)}</b><span>See all ${N(l.length)}</span></button><div class="strip">${Array.from({length:m},(_,i)=>tile(q[Math.floor(i*q.length/m)])).join('')}</div></section>`}).join('')+'<h2>Everything</h2>';
+}
+// favorites stay in this browser; a list is shared as text, a file or a link that ends in #list=id,id
+const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg>';
+let favs=new Set(), shared=new Set(), home='';
+const readFavs=()=>{try{favs=new Set(JSON.parse(localStorage.favorites||'[]'))}catch{}};readFavs();
+const inList=a=>(F.fav=='shared'?shared:favs).has(a.id), picked=set=>{const m=new Map(all.map(a=>[a.id,a]));return [...set].map(i=>m.get(i)).filter(Boolean)};
+function saveFavs(){try{localStorage.favorites=JSON.stringify([...favs])}catch{toast('This browser does not keep favorites. Copy the list before you close the page.')}hearts()}
+function hearts(){for(const b of document.querySelectorAll('[data-fav]')){const on=favs.has(b.dataset.fav);b.setAttribute('aria-pressed',on);if(b.classList.contains('fav'))b.lastChild.textContent=on?'In favorites':'Add to favorites'}
+  const n=picked(favs).length,m=$('#mine');m.innerHTML=HEART+`<span>Favorites (${N(n)})</span>`;m.setAttribute('aria-pressed',F.fav=='mine');$('[data-tab=mine] span').textContent=n?`Favorites (${N(n)})`:'Favorites'}
+function flip(id){const on=favs.has(id);if(on)favs.delete(id);else favs.add(id);saveFavs();if(F.fav=='mine')bar()}
+const listLink=set=>location.origin+location.pathname+'#list='+picked(set).map(a=>encodeURIComponent(a.id)).join(',');
+const listText=set=>{const p=picked(set);return `My favorites from the asset library (${p.length})\n\n${p.map((a,i)=>`${i+1}. ${a.title} (${a.group||a.project||a.kind}) [${a.id}]`).join('\n')}\n\nOpen the whole list: ${listLink(set)}\n`};
+const copyText=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch{toast('The browser blocked copying. Use Save as file.')}};
+function bar(){
+  const b=$('#favbar'),set=F.fav=='shared'?shared:favs,n=picked(set).length; b.hidden=!F.fav; if(!F.fav) return;
+  b.innerHTML=(F.fav=='shared'?`<p>Someone sent you this list of ${N(n)}.</p><button class="btn main" data-do="add">Add all to my favorites</button>`:n?'':'<p>Press the heart on anything you like. It shows up here, and you can send the list to someone.</p>')
+   +(n?`<button class="btn${F.fav=='mine'?' main':''}" data-do="copy">Copy list</button><button class="btn" data-do="file">Save as file</button><button class="btn" data-do="link">Copy link to list</button>`:'')+'<button class="btn" data-do="all">Back to everything</button>'+(n&&F.fav=='mine'?'<button class="btn" data-do="clear">Remove all</button>':'');
+}
+function show(which){F.fav=which;if(which){for(const k of ['kind','made','project','group','slot'])if(k in F)F[k]='';F.rig=F.clip=false;$('#q').value=''}home=which=='shared'?location.hash:'';if(which!='shared')address(location.pathname);draw();hearts()}
+
+async function load(){
+  const d=await (await fetch('list.json')).json(); all=d;
+  for(const a of all) a.s=[a.title,a.slot,a.tags,a.group,a.kind,a.about,a.wearing,a.author,(a.clips||[]).join(' '),a.rig?'rigged':'',a.clips?.length?'animated':'',a.ext.join(' ')].join(' ').toLowerCase(), a.t=(a.title+' '+(a.tags||'')).toLowerCase();
+  hearts(); draw();
+}
+function match(a,skip){return (skip=='kind'||!F.kind||a.kind==F.kind)&&(skip=='group'||!F.group||a.group==F.group)&&(!F.rig||a.rig)&&(!F.clip||a.clips?.length)&&(skip=='slot'||!F.slot||a.slot==F.slot)&&(!F.fav||inList(a))}
+function draw(){
+  const w=$('#q').value.toLowerCase().split(/\s+/).filter(Boolean), found=all.filter(a=>w.every(x=>a.s.includes(x)));
+  hits=found.filter(a=>match(a));
+  const by=$('#sort').value, score=a=>(w.length&&w.every(x=>a.t.includes(x))?0:10)+(w.length&&a.title.toLowerCase().startsWith(w[0])?0:5)+KINDS.indexOf(a.kind)/10+(a.late?3:0);
+  const S={best:(a,b)=>a._-b._,name:(a,b)=>a.title.localeCompare(b.title,'en',{numeric:true}),big:(a,b)=>b.bytes-a.bytes,tri:(a,b)=>(b.tri||0)-(a.tri||0),light:(a,b)=>(a.tri||1e12)-(b.tri||1e12)};
+  if(by=='best') for(const a of hits) a._=score(a);
+  hits.sort(S[by]); shown=0; $('#grid').innerHTML=''; phoneView(); scrollTo0(0);
+  bar(); $('#count').textContent=hits.length?N(hits.length)+(hits.length==1?' asset':' assets'):F.fav&&!w.length?'No favorites yet.':all.length?'Nothing matches. Try fewer words, or clear a filter.':'Loading';
+  more(); side(found);
+}
+function line(a){
+  if(a.kind=='3D model') return a.tri?N(a.tri)+' triangles'+(a.rig?', rigged':''):a.ext.join(', ')||a.slot||'3D model';
+  return a.kind+', '+a.group;
+}
+function tile(a){return `<div class="cell"><button class="card" data-id="${E(a.id)}" title="${E(a.title)}"><span class="pic">${a.pic?`<img loading="lazy" decoding="async" alt="" src="${AT(a)}pics/${encodeURIComponent(a.id)}.webp">`:'.'+E(a.ext[0])}</span><span class="cap"><b>${E(a.title)}</b><small>${E(line(a))}</small></span></button><button class="heart" data-fav="${E(a.id)}" aria-pressed="${favs.has(a.id)}" aria-label="Favorite ${E(a.title)}" title="Favorite">${HEART}</button></div>`}
+function more(){
+  const part=hits.slice(shown,shown+90); shown+=part.length;
+  $('#grid').insertAdjacentHTML('beforeend',part.map(tile).join(''));
+}
+$('#main').addEventListener('scroll',e=>{const m=e.target;if(m.scrollTop+m.clientHeight>m.scrollHeight-900&&shown<hits.length)more()});
+let was=0;addEventListener('scroll',()=>{if(!phone.matches||document.querySelector('dialog[open]'))return;const y=scrollY,h=$('header');if(Math.abs(y-was)>8){h.classList.toggle('away',y>was&&y>120);was=y}if(!busy())homeY=y;if(y+innerHeight>document.documentElement.scrollHeight-1400&&shown<hits.length)more()},{passive:true});
+$('#main').addEventListener('error',e=>{if(e.target.tagName=='IMG')e.target.replaceWith('No preview')},true);
+// inside a chosen collection: its types, such as hats and shoes, or kitchen and tools
+function types(found,b){const c={};for(const a of found)if(a.slot&&match(a,'slot'))c[a.slot]=(c[a.slot]||0)+1;const l=Object.entries(c).sort((x,y)=>x[0].localeCompare(y[0]));return l.length>1||F.slot?`<div class="sub">${l.map(([x,n])=>b('slot',x,x[0].toUpperCase()+x.slice(1),n)).join('')}</div>`:''}
+function side(found){
+  const n=(f,k)=>{const c={};for(const a of found)if(match(a,f))c[a[k]]=(c[a[k]]||0)+1;return c};
+  const b=(f,v,t,c)=>`<button data-f="${f}" data-v="${E(v)}" aria-pressed="${F[f]===v}" title="${E(t)}"><span>${E(t)}</span><span>${N(c||0)}</span></button>`;
+  const k=n('kind','kind'),p=n('group','group');
+  $('#side').innerHTML='<div class="types"><h2>Type</h2>'+KINDS.filter(x=>k[x]||F.kind==x).map(x=>b('kind',x,PLURAL[x]||x,k[x])).join('')
+   +'<h2>3D models that are</h2>'+b('rig',true,'Rigged',found.filter(a=>match(a)&&a.rig).length)+b('clip',true,'Animated',found.filter(a=>match(a)&&a.clips?.length).length)+'</div>'
+   +'<h2>Collection</h2>'+Object.entries(p).sort((x,y)=>y[1]-x[1]).map(([x,c])=>b('group',x,x,c)+(F.group===x?types(found,b):'')).join('');
+}
+function pick(b){const f=b.dataset.f;if(f=='all')return reset();if(f=='rig'||f=='clip')F[f]=!F[f];else F[f]=F[f]==b.dataset.v?'':b.dataset.v;if(f==COL)F.slot='';return f}
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=$('#chips').scrollLeft,f=b.dataset.f;if(pick(b)){draw();$('#chips').scrollLeft=f==COL?0:x;[...$('#chips').children].find(o=>o.dataset.f==f&&o.dataset.v==b.dataset.v)?.focus({preventScroll:true})}};
+$('#shelves').onclick=e=>{const b=e.target.closest('.shelf>button');if(b){pick(b);draw()}else tap(e)};
+const sheet=$('#sheet'); function shutSheet(){if(sheet.open)sheet.close()}
+sheet.addEventListener('close',()=>drop('sheet')); sheet.onclick=e=>{if(e.target==sheet)shutSheet()}; $('#down').onclick=shutSheet;
+$('#tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t=='sheet'){layer('sheet',shutSheet);sheet.showModal();sheet.scrollTop=0}if(t=='mine')F.fav=='mine'?scrollTo({top:0,behavior:'smooth'}):show('mine');if(t=='home'){if(busy()){homeY=0;reset()}else scrollTo({top:0,behavior:'smooth'})}$('header').classList.remove('away')};
+/*
+⠀  ⠀⣠⠶⠾⠟⠃⠀⠀⠀⠀⠀⠀⠈⠙⠳⣆
+    ⣤ ⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀ ⢠ ⣶⣶
+⠘⠁ ⢶⢾⣯⣍⡁⠀⠀⠀⠀  ⢰ ⣨⣿⢸⠄
+⣠⢾ ⣾⣿⣿⣷⠀⠀⠀⠀     ⢠ ⣿⡿⡎
+⠃⢹ ⢿⣿⡟⣹⠀⠀⠀     ⠀⠘ ⣉⣑⠁
+  ⠀⠙ ⣤⠔⠋
+*/
+function layout(){const on=phone.matches,x=$('#everything')||$('#scan');if(on){sheet.append($('#side'),x);history.scrollRestoration='manual'}else{shutSheet();$('#main').before($('#side'));$('header').append(x)}$('header').classList.remove('away')}
+layout();phone.addEventListener('change',()=>{layout();if(all.length)draw()});if(!phone.matches)$('#q').focus();
+$('#side').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=pick(b);if(phone.matches){draw();return shutSheet()}const y=$('#side').scrollTop;draw();$('#side').scrollTop=y;[...$('#side').querySelectorAll('button')].find(x=>x.dataset.f==f&&x.dataset.v==b.dataset.v)?.focus()};
+let wait;$('#q').oninput=()=>{clearTimeout(wait);wait=setTimeout(draw,120)};$('#sort').onchange=draw;
+$('#mine').onclick=()=>show(F.fav=='mine'?'':'mine');
+$('#favbar').onclick=e=>{const d=e.target.closest('[data-do]')?.dataset.do,set=F.fav=='shared'?shared:favs;if(!d)return;
+  if(d=='copy')copyText(listText(set),'Copied. Paste it into a message.');
+  if(d=='link')copyText(listLink(set),'Link copied. Whoever opens it sees this list.');
+  if(d=='file'){const u=URL.createObjectURL(new Blob([listText(set)],{type:'text/plain'})),l=document.createElement('a');l.href=u;l.download='favorites.txt';l.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+  if(d=='add'){for(const a of picked(shared))favs.add(a.id);saveFavs();show('mine');toast('Added to your favorites')}
+  if(d=='all')show('');
+  if(d=='clear'&&confirm('Remove all your favorites?')){favs.clear();saveFavs();draw()}};
+addEventListener('storage',e=>{if(e.key=='favorites'){readFavs();hearts();if(F.fav=='mine')draw()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(b)flip(b.dataset.fav)});
+const tap=e=>{if(e.target.closest('.heart'))return;const c=e.target.closest('.card');if(c)open(c.dataset.id)};$('#grid').onclick=tap;
+
+// ---------------------------------------------------------------- one asset
+const box=$('#box'); let cur, stop;
+box.addEventListener('close',()=>{if(box.open)return; stop?.();stop=null;box.innerHTML='';if(!drop('box'))address(home||location.pathname)});
+box.onclick=e=>{if(e.target==box)box.close()};
+const row=(k,v)=>v||v===0?`<dt>${E(k)}</dt><dd>${E(v)}</dd>`:'';
+const list=(t,a)=>a?.length?`<details><summary>${E(t)} (${a.length})</summary><div class="chips" style="margin-top:8px">${a.map(x=>`<span>${E(x)}</span>`).join('')}</div></details>`:'';
+const M3=/\.(glb|gltf|vrm|fbx|obj|stl)$/i;
+function weight(t){return t<=20000?'Light, fine for games':t<=110000?'Medium, fine for a main character':t<=300000?'Heavy, use sparingly in games':'Too heavy for most games, shrink a copy first'}
+function model(d,lite){
+  const s=d.size_m;
+  return `<dl>${row('Size',s?`${metres(s.tall)} tall, ${metres(s.wide)} wide, ${metres(s.deep)} deep`:'')}${row('Triangles',d.triangles!=null?N(d.triangles):'')}${row('In a game',d.triangles?lite&&d.triangles>110000?`Heavy. Use the lighter ${lite} instead`:weight(d.triangles):'')}${row('Vertices',d.vertices?N(d.vertices):'')}
+  ${row('Rigged',d.rigged==null?'':d.rigged?`Yes, ${d.bones} bones`:'No skeleton')}${row('Animations',d.clips?d.clips.length?d.clips.map(c=>`${c.name} (${secs(c.seconds)})`).join(', '):'None':'')}${row('Face shapes',d.expressions?.length?d.expressions.join(', '):'')}
+  ${row('Separate meshes',d.meshes)}${row('Materials',d.materials?.length?`${d.materials.length}: ${d.materials.join(', ')}`:'')}${row('Surface',d.surface?.join(', '))}${row('Textures',d.textures?.length?d.textures.map(t=>`${t.name} (${t.w?t.w+' x '+t.h:'size unknown'}${t.type?', '+t.type:''})`).join(', '):'')}
+  ${row('Exported with',d.made_with)}${row('Licence in file',d.copyright)}${d.vrm?Object.entries(d.vrm).filter(([k,v])=>k!='expressions'&&v).map(([k,v])=>row(k=='version'?'VTuber format':'VTuber '+k,v)).join('')+row('VTuber expressions',d.vrm.expressions?.join(', ')):''}</dl>${list('Bone names',d.bone_names)}`;
+}
+function small(d){const p=[size(d.bytes)];if(d.triangles)p.push(N(d.triangles)+' triangles');if(d.w)p.push(`${d.w} x ${d.h}`+(d.frames>1?`, ${d.frames} frames`:'')+(d.see_through?', see-through':''));if(d.seconds)p.push(secs(d.seconds));if(d.rate)p.push(`${N(d.rate)} Hz, ${d.channels==2?'stereo':'mono'}`);if(d.problem)p.push('could not be read: '+d.problem);return p.join(' · ')}
+async function open(id){
+  const lite=all.find(x=>x.id==id), r=await fetch(AT(lite)+'info/'+encodeURIComponent(id)+'.json'); if(!r.ok) return toast('That asset is no longer in the list');
+  const a=cur=await r.json(), D=a.detail, url=i=>D[i].path.startsWith('release:')?BIG+D[i].path.slice(8).split('/').map(encodeURIComponent).join('/'):AT(lite)+D[i].path.split('/').map(encodeURIComponent).join('/'), at=re=>D.findIndex(d=>re.test(d.path)), m=D.findIndex(d=>M3.test(d.in||d.path)), live=D.map((d,i)=>i).filter(i=>/\.(glb|vrm)$/i.test(D[i].path)&&!D[i].path.startsWith('release:'));
+  const vid=at(/\.(mp4|webm|mov|mkv)$/i), pic=at(/\.(gif)$/i)>=0?at(/\.gif$/i):at(/\.(png|jpe?g|webp)$/i), snd=D.map((d,i)=>i).filter(i=>/\.(wav|mp3|ogg|flac)$/i.test(D[i].path));
+  let stage=vid>=0?`<video controls preload="metadata" src="${url(vid)}"></video>`:a.kind!='3D model'&&pic>=0?`<img alt="${E(a.title)}" src="${url(pic)}">`:lite?.pic?`<img alt="${E(a.title)}" src="${AT(lite)}pics/${encodeURIComponent(id)}.webp">`:snd.length?'':'No preview';
+  if(live.length) stage+=`<button class="btn main" id="spin">View in 3D</button>`;
+  const others=D.map((d,i)=>i).filter(i=>i!=m&&M3.test(D[i].path)&&D[i].triangles);
+  box.innerHTML=`<div class="top"><div><h2 id="ttl">${E(a.title)}</h2><p>${E(a.kind)} · ${E(a.group)}</p></div><button class="btn fav" style="margin-left:auto" data-fav="${E(a.id)}" aria-pressed="false">${HEART}<span></span></button><button class="btn" id="shut">Close</button></div><div class="in">
+  ${stage?`<div id="stage">${stage}</div>`:''}<div id="clips" class="chips" style="margin-top:10px"></div>
+  ${snd.slice(0,12).map(i=>`<small>${E(D[i].path.split('/').pop())}</small><audio controls preload="none" src="${url(i)}"></audio>`).join('')}
+  <div class="row">${D.length?`<a class="btn main" download href="${E(url(0))}">Download${D.length>1?' '+E(D[0].path.split(/[/:]/).pop()):''}</a>`:`<a class="btn main" href="${E(a.source)}" rel="noopener" target="_blank">Get it free from the maker</a>`}<button class="btn" id="copy">Copy for an AI</button></div>
+  ${a.about?`<p>${E(a.about)}</p>`:''}
+  <dl>${row('Licence',a.use)}${a.licUrl?`<dt>Licence text</dt><dd><a href="${E(a.licUrl)}" rel="noopener" target="_blank">${E(a.licUrl)}</a></dd>`:''}${a.author?`<dt>Made by</dt><dd>${a.authorUrl?`<a href="${E(a.authorUrl)}" rel="noopener" target="_blank">${E(a.author)}</a>`:E(a.author)}</dd>`:''}${a.source?`<dt>Source</dt><dd><a href="${E(a.source)}" rel="noopener" target="_blank">${E(a.source)}</a></dd>`:''}${row('Type',a.slot)}${row('Wearing',a.wearing)}${row('Total size',a.bytes?size(a.bytes):'')}</dl>
+  ${m>=0?`<h3>Model details${D.length>1?' ('+E((D[m].in||D[m].path).split('/').pop())+')':''}</h3>${D[m].problem?`<p>This file could not be read: ${E(D[m].problem)}</p>`:model(D[m],D.find((d,i)=>i!=m&&/_game\.\w+$/.test(d.path))?.path.split('/').pop())}`:''}
+  ${others.map(i=>`<details><summary>Details of ${E((D[i].in||D[i].path).split('/').pop())}</summary><div style="margin-top:8px">${model(D[i])}</div></details>`).join('')}
+  ${D.length?'<h3>Files</h3>':''}${D[0]?.inside?`<p>One zip with ${D[0].inside.map(E).join(', ')}.</p>`:''}${D.map((d,i)=>i&&d.in?'':`<div class="f"><div><code>${E(d.path.split(/[/:]/).pop())}</code><small>${E(small(d))}</small></div><a class="btn" download href="${E(url(i))}">Download</a></div>`).join('')}</div>`;
+  hearts(); if(!box.open) box.showModal(); box.scrollTop=0; layer('box',()=>box.open&&box.close()); address('#'+encodeURIComponent(id));
+  if(phone.matches&&lite){const like=all.filter(x=>x!=lite&&x[COL]==lite[COL]&&(!lite.slot||x.slot==lite.slot)),at=all.indexOf(lite),k=like.findIndex(x=>all.indexOf(x)>at),l=[...like.slice(Math.max(k,0)),...like.slice(0,Math.max(k,0))].slice(0,30);if(l.length){box.querySelector('.in').insertAdjacentHTML('beforeend',`<h3>More like this</h3><div id="grid2">${l.map(tile).join('')}</div>`);$('#grid2').onclick=tap}}
+  $('#shut').onclick=()=>box.close();
+  $('#copy').onclick=async()=>{const d=D[m]||{},f=[];if(d.triangles)f.push(N(d.triangles)+' triangles');if(d.rigged)f.push(`rigged, ${d.bones} bones`);if(d.size_m)f.push(metres(d.size_m.tall)+' tall');if(d.clips?.length)f.push('animations: '+d.clips.map(c=>c.name).join(', '));
+    const t=`Use the free asset "${a.title}" (${a.kind.toLowerCase()}).\nDownload:\n${D.slice(0,8).map((d,i)=>new URL(url(i),location.href).href).join('\n')||a.source}\n${f.length?'Details: '+f.join('; ')+'\n':''}${a.about?'About: '+a.about+'\n':''}Licence: ${a.use}${a.author?'\nCredit: '+a.author+' '+a.source:''}`;
+    try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into any AI chat.')}catch{toast('The browser blocked copying')}};
+  if(live.length) $('#spin').onclick=()=>view(live.map(i=>[D[i].path.split('/').pop(),url(i),D[i].bytes]));
+}
+async function view(files,n=0){
+  stop?.(); const st=$('#stage'), [name,src,bytes]=files[n]; st.innerHTML=`Loading ${E(name)} (${size(bytes)})`; $('#clips').innerHTML='';
+  try{
+    const T=await import('three'),{GLTFLoader}=await import('./three/GLTFLoader.js'),{OrbitControls}=await import('./three/OrbitControls.js'); let dead=false,raf; stop=()=>dead=true;
+    const g=await new GLTFLoader().loadAsync(src); if(dead||!st.isConnected) return;
+    const r=new T.WebGLRenderer({antialias:true,alpha:true}),W=st.clientWidth,H=st.clientHeight; r.setPixelRatio(Math.min(devicePixelRatio,2)); r.setSize(W,H);
+    const sc=new T.Scene(),cam=new T.PerspectiveCamera(35,W/H,.01,1000); sc.add(new T.HemisphereLight(0xffffff,0x8890a0,2.4)); const l=new T.DirectionalLight(0xffffff,2.2); l.position.set(-2,4,5); sc.add(l,g.scene);
+    if(g.userData.gltfExtensions?.VRM) g.scene.rotation.y=Math.PI; g.scene.updateMatrixWorld(true);
+    const b=new T.Box3().setFromObject(g.scene,true),c=b.getCenter(new T.Vector3()),R=b.getSize(new T.Vector3()).length()/2||1; cam.near=R/100;cam.far=R*30;cam.updateProjectionMatrix(); cam.position.set(c.x+R*1.3,c.y+R*.7,c.z+R*3);
+    const o=new OrbitControls(cam,r.domElement); o.target.copy(c); o.enableDamping=true; o.autoRotate=!matchMedia('(prefers-reduced-motion: reduce)').matches; o.autoRotateSpeed=1.5; o.addEventListener('start',()=>o.autoRotate=false);
+    st.innerHTML=''; st.append(r.domElement); const mix=new T.AnimationMixer(g.scene); let last=performance.now();
+    (function tick(now){if(dead)return;raf=requestAnimationFrame(tick);const t=now||last;mix.update(Math.min(.1,(t-last)/1000));last=t;o.update();r.render(sc,cam)})();
+    stop=()=>{dead=true;cancelAnimationFrame(raf);o.dispose();g.scene.traverse(x=>{x.geometry?.dispose();for(const q of [x.material].flat())if(q){for(const v of Object.values(q))v?.isTexture&&v.dispose();q.dispose()}});r.dispose();r.forceContextLoss()};
+    const bar=$('#clips'); bar.innerHTML=(files.length>1?files.map((f,i)=>`<button data-file="${i}" aria-pressed="${i==n}">${E(f[0])}</button>`).join(''):'')+g.animations.map((a,i)=>`<button data-clip="${i}" aria-pressed="false">Play ${E(a.name)}</button>`).join('');
+    bar.onclick=e=>{const x=e.target.closest('button');if(!x)return;if(x.dataset.file)return view(files,+x.dataset.file);const on=x.getAttribute('aria-pressed')=='true';mix.stopAllAction();for(const y of bar.querySelectorAll('[data-clip]'))y.setAttribute('aria-pressed',false);if(!on){mix.clipAction(g.animations[x.dataset.clip]).reset().play();x.setAttribute('aria-pressed',true)}};
+  }catch(e){console.error(e);if(st.isConnected)st.textContent='This model could not be shown in 3D. The file itself may still be fine in Blender.'}
+}
+let tt;function toast(t){const o=$('#toast');o.textContent=t;if(o.matches(':popover-open'))o.hidePopover();o.showPopover();clearTimeout(tt);tt=setTimeout(()=>o.hidePopover(),2600)}
+function go(){const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('list=')){shared=new Set(h.slice(5).split(','));if(box.open)box.close();show('shared')}else if(h)open(h)}
+addEventListener('hashchange',()=>{if(!(F.fav=='shared'&&location.hash==home))go()});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+load().then(go).catch(()=>$('#count').textContent='The list could not be loaded. Check your connection and reload the page.');
+</script>
+</body>
+</html>
