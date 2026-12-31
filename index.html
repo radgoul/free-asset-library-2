@@ -149,8 +149,8 @@ dl{grid-template-columns:110px 1fr}#toast{bottom:84px}
 <div id="toast" popover="manual"></div>
 <script type="module">
 const $=s=>document.querySelector(s), E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'), N=n=>Number(n).toLocaleString('en');
-const HOME=location.pathname.replace(/[^/]*$/,'').replace(/-\d+\/$/,'/').slice(0,-1), AT=a=>HOME+(a?.b>1?'-'+a.b:'')+'/', BIG='https://github.com/radgoul/free-asset-library/releases/download/', KINDS=['3D model','Game art','Picture','Screenshot','Video','Music','Sound','Build'];
-const PLURAL={'3D model':'3D models','Picture':'Pictures','Screenshot':'Screenshots','Video':'Videos','Sound':'Sounds','Build':'Builds'};
+const HOME=location.pathname.replace(/[^/]*$/,'').replace(/-\d+\/$/,'/').slice(0,-1), AT=a=>HOME+(a?.b>1?'-'+a.b:'')+'/', BIG='https://github.com/radgoul/free-asset-library/releases/download/', KINDS=['3D model','Game art','Picture','Screenshot','Video','Music','Sound','Build','Link'];
+const PLURAL={'3D model':'3D models','Picture':'Pictures','Screenshot':'Screenshots','Video':'Videos','Sound':'Sounds','Build':'Builds','Link':'Links'};
 const size=b=>b>1e9?(b/1e9).toFixed(1)+' GB':b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
 const metres=m=>m>=1?+m.toFixed(2)+' m':m>=.01?+(m*100).toFixed(1)+' cm':+(m*1000).toFixed(1)+' mm';
 const secs=s=>s>=60?Math.floor(s/60)+' min '+Math.round(s%60)+' s':s+' s';
@@ -286,7 +286,7 @@ async function open(id){
   let stage=vid>=0?`<video controls preload="metadata" src="${url(vid)}"></video>`:a.kind!='3D model'&&pic>=0?`<img alt="${E(a.title)}" src="${url(pic)}">`:lite?.pic?`<img alt="${E(a.title)}" src="${AT(lite)}pics/${encodeURIComponent(id)}.webp">`:snd.length?'':'No preview';
   if(live.length) stage+=`<button class="btn main" id="spin">View in 3D</button>`;
   const others=D.map((d,i)=>i).filter(i=>i!=m&&M3.test(D[i].path)&&D[i].triangles);
-  box.innerHTML=`<div class="top"><div><h2 id="ttl">${E(a.title)}</h2><p>${E(a.kind)} · ${E(a.group)}</p></div><button class="btn fav" style="margin-left:auto" data-fav="${E(a.id)}" aria-pressed="false">${HEART}<span></span></button><button class="btn" id="shut">Close</button></div><div class="in">
+  box.innerHTML=`<div class="top"><div><h2 id="ttl">${E(a.title)}</h2><p>${E(a.kind)} · ${E(a.group)}</p>${/^https?:/.test(a.link||'')?`<p><a href="${E(a.link)}" target="_blank" rel="noopener">Open the source</a></p>`:''}</div><button class="btn fav" style="margin-left:auto" data-fav="${E(a.id)}" aria-pressed="false">${HEART}<span></span></button><button class="btn" id="shut">Close</button></div><div class="in">
   ${stage?`<div id="stage">${stage}</div>`:''}<div id="clips" class="chips" style="margin-top:10px"></div>
   ${snd.slice(0,12).map(i=>`<small>${E(D[i].path.split('/').pop())}</small><audio controls preload="none" src="${url(i)}"></audio>`).join('')}
   <div class="row">${D.length?`<a class="btn main" download href="${E(url(0))}">Download${D.length>1?' '+E(D[0].path.split(/[/:]/).pop()):''}</a>`:`<a class="btn main" href="${E(a.source)}" rel="noopener" target="_blank">Get it free from the maker</a>`}<button class="btn" id="copy">Copy for an AI</button></div>
