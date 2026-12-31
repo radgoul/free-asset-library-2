@@ -1,5 +1,5 @@
 // Pictures and code are kept after the first look. The page and the list always come fresh when there is a connection.
-const V='lib-b1b3826d620b', KEEP=/\/(pics|three|utils|info)\/|\/icon-/;
+const V='lib-173016ab6ec7', KEEP=/\/(pics|three|utils|info)\/|\/icon-/;
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('lib-')&&x!=V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
