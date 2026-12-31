@@ -284,12 +284,12 @@ async function open(id){
   const a=cur=await r.json(), D=a.detail, url=i=>D[i].path.startsWith('release:')?BIG+D[i].path.slice(8).split('/').map(encodeURIComponent).join('/'):AT(lite)+D[i].path.split('/').map(encodeURIComponent).join('/'), at=re=>D.findIndex(d=>re.test(d.path)), m=D.findIndex(d=>M3.test(d.in||d.path)), live=D.map((d,i)=>i).filter(i=>/\.(glb|vrm)$/i.test(D[i].path)&&!D[i].path.startsWith('release:'));
   const vid=at(/\.(mp4|webm|mov|mkv)$/i), pic=at(/\.(gif)$/i)>=0?at(/\.gif$/i):at(/\.(png|jpe?g|webp)$/i), snd=D.map((d,i)=>i).filter(i=>/\.(wav|mp3|ogg|flac)$/i.test(D[i].path));
   let stage=vid>=0?`<video controls preload="metadata" src="${url(vid)}"></video>`:a.kind!='3D model'&&pic>=0?`<img alt="${E(a.title)}" src="${url(pic)}">`:lite?.pic?`<img alt="${E(a.title)}" src="${AT(lite)}pics/${encodeURIComponent(id)}.webp">`:snd.length?'':'No preview';
-  if(live.length) stage+=`<button class="btn main" id="spin">View in 3D</button>`;
+  if(live.length||a.ph==2) stage+=`<button class="btn main" id="spin">View in 3D</button>`;
   const others=D.map((d,i)=>i).filter(i=>i!=m&&M3.test(D[i].path)&&D[i].triangles);
   box.innerHTML=`<div class="top"><div><h2 id="ttl">${E(a.title)}</h2><p>${E(a.kind)} · ${E(a.group)}</p>${/^https?:/.test(a.link||'')?`<p><a href="${E(a.link)}" target="_blank" rel="noopener">Open the source</a></p>`:''}</div><button class="btn fav" style="margin-left:auto" data-fav="${E(a.id)}" aria-pressed="false">${HEART}<span></span></button><button class="btn" id="shut">Close</button></div><div class="in">
   ${stage?`<div id="stage">${stage}</div>`:''}<div id="clips" class="chips" style="margin-top:10px"></div>
   ${snd.slice(0,12).map(i=>`<small>${E(D[i].path.split('/').pop())}</small><audio controls preload="none" src="${url(i)}"></audio>`).join('')}
-  <div class="row">${D.length?`<a class="btn main" download href="${E(url(0))}">Download${D.length>1?' '+E(D[0].path.split(/[/:]/).pop()):''}</a>`:`<a class="btn main" href="${E(a.source)}" rel="noopener" target="_blank">Get it free from the maker</a>`}<button class="btn" id="copy">Copy for an AI</button></div>
+  <div class="row">${D.length?`<a class="btn main" download href="${E(url(0))}">Download${D.length>1?' '+E(D[0].path.split(/[/:]/).pop()):''}</a>`:`${(a.dl||[]).map((x,i)=>`<a class="btn${i?'':' main'}" href="${E(x[1])}" rel="noopener">${i?'':'Download '}${E(x[0])}${x[2]?' ('+size(x[2])+')':''}</a>`).join('')}${a.key&&a.ph?`<button class="btn main" id="zip">Download</button>`:''}<a class="btn${a.dl?.length||a.key?'':' main'}" href="${E(a.source)}" rel="noopener" target="_blank">${a.slot=='Pack'?'Get the whole pack':a.dl?.length||a.key?'Open its own page':'Get it free from the maker'}</a>`}<button class="btn" id="copy">Copy for an AI</button></div>
   ${a.about?`<p>${E(a.about)}</p>`:''}
   <dl>${row('Licence',a.use)}${a.licUrl?`<dt>Licence text</dt><dd><a href="${E(a.licUrl)}" rel="noopener" target="_blank">${E(a.licUrl)}</a></dd>`:''}${a.author?`<dt>Made by</dt><dd>${a.authorUrl?`<a href="${E(a.authorUrl)}" rel="noopener" target="_blank">${E(a.author)}</a>`:E(a.author)}</dd>`:''}${a.source?`<dt>Source</dt><dd><a href="${E(a.source)}" rel="noopener" target="_blank">${E(a.source)}</a></dd>`:''}${row('Type',a.slot)}${row('Wearing',a.wearing)}${row('Total size',a.bytes?size(a.bytes):'')}</dl>
   ${m>=0?`<h3>Model details${D.length>1?' ('+E((D[m].in||D[m].path).split('/').pop())+')':''}</h3>${D[m].problem?`<p>This file could not be read: ${E(D[m].problem)}</p>`:model(D[m],D.find((d,i)=>i!=m&&/_game\.\w+$/.test(d.path))?.path.split('/').pop())}`:''}
@@ -299,15 +299,39 @@ async function open(id){
   if(phone.matches&&lite){const like=all.filter(x=>x!=lite&&x[COL]==lite[COL]&&(!lite.slot||x.slot==lite.slot)),at=all.indexOf(lite),k=like.findIndex(x=>all.indexOf(x)>at),l=[...like.slice(Math.max(k,0)),...like.slice(0,Math.max(k,0))].slice(0,30);if(l.length){box.querySelector('.in').insertAdjacentHTML('beforeend',`<h3>More like this</h3><div id="grid2">${l.map(tile).join('')}</div>`);$('#grid2').onclick=tap}}
   $('#shut').onclick=()=>box.close();
   $('#copy').onclick=async()=>{const d=D[m]||{},f=[];if(d.triangles)f.push(N(d.triangles)+' triangles');if(d.rigged)f.push(`rigged, ${d.bones} bones`);if(d.size_m)f.push(metres(d.size_m.tall)+' tall');if(d.clips?.length)f.push('animations: '+d.clips.map(c=>c.name).join(', '));
-    const t=`Use the free asset "${a.title}" (${a.kind.toLowerCase()}).\nDownload:\n${D.slice(0,8).map((d,i)=>new URL(url(i),location.href).href).join('\n')||a.source}\n${f.length?'Details: '+f.join('; ')+'\n':''}${a.about?'About: '+a.about+'\n':''}Licence: ${a.use}${a.author?'\nCredit: '+a.author+' '+a.source:''}`;
+    const t=`Use the free asset "${a.title}" (${a.kind.toLowerCase()}).\nDownload:\n${D.slice(0,8).map((d,i)=>new URL(url(i),location.href).href).join('\n')||[...(a.dl||[]).map(x=>x[1]),a.key&&a.ph?'https://api.polyhaven.com/files/'+a.key:'',a.source].filter(Boolean).join('\n')}\n${f.length?'Details: '+f.join('; ')+'\n':''}${a.about?'About: '+a.about+'\n':''}Licence: ${a.use}${a.author?'\nCredit: '+a.author+' '+a.source:''}`;
     try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into any AI chat.')}catch{toast('The browser blocked copying')}};
+  if(a.key&&a.ph) $('#zip').onclick=()=>zip(a,$('#zip'));
+  if(a.ph==2) $('#spin').onclick=async()=>{const b=$('#spin');b.disabled=true;b.textContent='Loading';try{const g=(await haven(a.key)).gltf,q=(g['1k']||Object.values(g)[0]).gltf;view([[a.title,q.url,Object.values(q.include).reduce((n,x)=>n+x.size,q.size),q.include]])}catch{b.disabled=false;b.textContent='View in 3D';toast('Poly Haven did not answer. Try again in a moment.')}};
   if(live.length) $('#spin').onclick=()=>view(live.map(i=>[D[i].path.split('/').pop(),url(i),D[i].bytes]));
 }
+const haven=async k=>{const r=await fetch('https://api.polyhaven.com/files/'+encodeURIComponent(k));if(!r.ok)throw r.status;return r.json()};
+const CRC=Array.from({length:256},(_,n)=>{for(let k=8;k--;)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0});
+async function zip(a,b){      // a plain zip without squeezing, made on this device from the maker's own files
+  const was=b.textContent;b.disabled=true;
+  try{
+    const f=await haven(a.key),at=x=>x['1k']||x['2k']||Object.values(x)[0],list=[];
+    if(a.ph==2){const q=at(f.gltf).gltf;list.push([q.url.split('/').pop(),q.url]);for(const [n,x] of Object.entries(q.include))list.push([n,x.url])}
+    else for(const [m,x] of Object.entries(f)){if(['blend','gltf','mtlx','usd','fbx','nor_dx'].includes(m))continue;const q=at(x),y=q?.jpg||q?.png;if(y?.url)list.push([y.url.split('/').pop(),y.url])}
+    if(!list.length)throw 'empty';
+    const out=[],dir=[];let pos=0,n=0,T8=new TextEncoder();
+    for(const [name,u] of list){
+      b.textContent=`Getting ${++n} of ${list.length}`;const r=await fetch(u);if(!r.ok)throw r.status;
+      const d=new Uint8Array(await r.arrayBuffer()),nm=T8.encode(name);let c=~0;for(const v of d)c=CRC[(c^v)&255]^c>>>8;c=~c>>>0;
+      const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x504b0304);h.setUint16(4,20,true);h.setUint16(6,2048,true);h.setUint16(12,33,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+      const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x504b0102);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,2048,true);e.setUint16(14,33,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,nm.length,true);e.setUint32(42,pos,true);
+      out.push(h,nm,d);dir.push(e,nm);pos+=30+nm.length+d.length;
+    }
+    const w=dir.reduce((s,x)=>s+x.byteLength,0),z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x504b0506);z.setUint16(8,list.length,true);z.setUint16(10,list.length,true);z.setUint32(12,w,true);z.setUint32(16,pos,true);
+    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([...out,...dir,z],{type:'application/zip'}));l.download=a.key+'.zip';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),6e4);
+  }catch(e){console.error(e);toast('The download did not work. Open its own page instead.')}
+  b.disabled=false;b.textContent=was;
+}
 async function view(files,n=0){
-  stop?.(); const st=$('#stage'), [name,src,bytes]=files[n]; st.innerHTML=`Loading ${E(name)} (${size(bytes)})`; $('#clips').innerHTML='';
+  stop?.(); const st=$('#stage'), [name,src,bytes,inc]=files[n]; st.innerHTML=`Loading ${E(name)} (${size(bytes)})`; $('#clips').innerHTML='';
   try{
     const T=await import('three'),{GLTFLoader}=await import('./three/GLTFLoader.js'),{OrbitControls}=await import('./three/OrbitControls.js'); let dead=false,raf; stop=()=>dead=true;
-    const g=await new GLTFLoader().loadAsync(src); if(dead||!st.isConnected) return;
+    const g=await new GLTFLoader(inc?new T.LoadingManager().setURLModifier(u=>inc[decodeURIComponent(u.slice(src.lastIndexOf('/')+1))]?.url||u):undefined).loadAsync(src); if(dead||!st.isConnected) return;
     const r=new T.WebGLRenderer({antialias:true,alpha:true}),W=st.clientWidth,H=st.clientHeight; r.setPixelRatio(Math.min(devicePixelRatio,2)); r.setSize(W,H);
     const sc=new T.Scene(),cam=new T.PerspectiveCamera(35,W/H,.01,1000); sc.add(new T.HemisphereLight(0xffffff,0x8890a0,2.4)); const l=new T.DirectionalLight(0xffffff,2.2); l.position.set(-2,4,5); sc.add(l,g.scene);
     if(g.userData.gltfExtensions?.VRM) g.scene.rotation.y=Math.PI; g.scene.updateMatrixWorld(true);
