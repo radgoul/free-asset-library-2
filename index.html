@@ -154,7 +154,7 @@ const PLURAL={'3D model':'3D models','Picture':'Pictures','Screenshot':'Screensh
 const size=b=>b>1e9?(b/1e9).toFixed(1)+' GB':b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
 const metres=m=>m>=1?+m.toFixed(2)+' m':m>=.01?+(m*100).toFixed(1)+' cm':+(m*1000).toFixed(1)+' mm';
 const secs=s=>s>=60?Math.floor(s/60)+' min '+Math.round(s%60)+' s':s+' s';
-let all=[], hits=[], shown=0, F={kind:'',group:'',rig:false,clip:false,slot:'',fav:''}, stamp=0;
+let all=[], hits=[], shown=0, F={kind:'',group:'',rig:false,clip:false,free:false,slot:'',fav:''}, stamp=0;
 // ---- phones: rows of picks, a sheet with collections, and a Back button that closes one thing at a time
 const phone=matchMedia('(max-width:820px)'), COL='group' in F?'group':'project', layers=[]; let homeY=0;
 const layer=(n,f)=>{if(!phone.matches||layers.some(l=>l.n==n))return;layers.push({n,f});history.pushState({d:layers.length},'')};
@@ -171,10 +171,11 @@ function phoneView(){
   if(on){if(layers.at(-1)?.n=='sheet'&&!layers.some(l=>l.n=='view'))layers[layers.length-1]={n:'view',f:reset};else layer('view',reset)}else drop('view');
   for(const t of document.querySelectorAll('[data-tab]'))t.setAttribute('aria-current',t.dataset.tab==(F.fav?'mine':F[COL]?'sheet':'home'));
   const c=(f,v,t,p)=>`<button data-f="${f}" data-v="${E(v)}" aria-pressed="${p}">${E(t)}</button>`, k=new Set(all.filter(a=>match(a,'kind')).map(a=>a.kind));
-  $('#chips').innerHTML=(on?'<button data-f="all" aria-label="Clear filters">✕ Clear</button>':'')+(F[COL]?c(COL,F[COL],F[COL],true)+[...new Set(all.filter(a=>match(a,'slot')&&a.slot).map(a=>a.slot))].sort().map(x=>c('slot',x,x[0].toUpperCase()+x.slice(1),F.slot==x)).join(''):KINDS.filter(x=>k.has(x)).map(x=>c('kind',x,PLURAL[x]||x,F.kind==x)).join(''))+c('rig',true,'Rigged',F.rig)+c('clip',true,'Animated',F.clip);
+  $('#chips').innerHTML=(on?'<button data-f="all" aria-label="Clear filters">✕ Clear</button>':'')+(F[COL]?c(COL,F[COL],F[COL],true)+[...new Set(all.filter(a=>match(a,'slot')&&a.slot).map(a=>a.slot))].sort().map(x=>c('slot',x,x[0].toUpperCase()+x.slice(1),F.slot==x)).join(''):KINDS.filter(x=>k.has(x)).map(x=>c('kind',x,PLURAL[x]||x,F.kind==x)).join(''))+(all.some(fromOthers)?c('free',true,'Free from others',F.free):'')+c('rig',true,'Rigged',F.rig)+c('clip',true,'Animated',F.clip);
   if(on||!all.length){sh.innerHTML='';return}
   const g=new Map();for(const a of hits)g.has(a[COL])?g.get(a[COL]).push(a):g.set(a[COL],[a]);
-  sh.innerHTML=[...g].map(([n,l])=>{const p=l.filter(a=>a.pic),q=p.length?p:l,m=Math.min(12,q.length);return `<section class="shelf"><button data-f="${COL}" data-v="${E(n)}"><b>${E(n)}</b><span>See all ${N(l.length)}</span></button><div class="strip">${Array.from({length:m},(_,i)=>tile(q[Math.floor(i*q.length/m)])).join('')}</div></section>`}).join('')+'<h2>Everything</h2>';
+  const mix=[...g].filter(([,l])=>fromOthers(l[0])).map(([,l])=>l.filter(a=>a.pic)).filter(l=>l.length), free=all.filter(fromOthers).length;      // one piece from each maker, in a row at the top
+  sh.innerHTML=(free?`<section class="shelf"><button data-f="free" data-v="true"><b>New: free from other makers</b><span>See all ${N(free)}</span></button><div class="strip">${mix.map(l=>tile(l[Math.floor(l.length/3)])).join('')}</div></section>`:'')+[...g].map(([n,l])=>{const p=l.filter(a=>a.pic),q=p.length?p:l,m=Math.min(12,q.length);return `<section class="shelf"><button data-f="${COL}" data-v="${E(n)}"><b>${E(n)}</b><span>See all ${N(l.length)}</span></button><div class="strip">${Array.from({length:m},(_,i)=>tile(q[Math.floor(i*q.length/m)])).join('')}</div></section>`}).join('')+'<h2>Everything</h2>';
 }
 // favorites stay in this browser; a list is shared as text, a file or a link that ends in #list=id,id
 const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg>';
@@ -193,19 +194,20 @@ function bar(){
   b.innerHTML=(F.fav=='shared'?`<p>Someone sent you this list of ${N(n)}.</p><button class="btn main" data-do="add">Add all to my favorites</button>`:n?'':'<p>Press the heart on anything you like. It shows up here, and you can send the list to someone.</p>')
    +(n?`<button class="btn${F.fav=='mine'?' main':''}" data-do="copy">Copy list</button><button class="btn" data-do="file">Save as file</button><button class="btn" data-do="link">Copy link to list</button>`:'')+'<button class="btn" data-do="all">Back to everything</button>'+(n&&F.fav=='mine'?'<button class="btn" data-do="clear">Remove all</button>':'');
 }
-function show(which){F.fav=which;if(which){for(const k of ['kind','made','project','group','slot'])if(k in F)F[k]='';F.rig=F.clip=false;$('#q').value=''}home=which=='shared'?location.hash:'';if(which!='shared')address(location.pathname);draw();hearts()}
+function show(which){F.fav=which;if(which){for(const k of ['kind','made','project','group','slot'])if(k in F)F[k]='';F.rig=F.clip=F.free=false;$('#q').value=''}home=which=='shared'?location.hash:'';if(which!='shared')address(location.pathname);draw();hearts()}
 
 async function load(){
   const d=await (await fetch('list.json')).json(); all=d;
   for(const a of all) a.s=[a.title,a.slot,a.tags,a.group,a.kind,a.about,a.wearing,a.author,(a.clips||[]).join(' '),a.rig?'rigged':'',a.clips?.length?'animated':'',a.ext.join(' ')].join(' ').toLowerCase(), a.t=(a.title+' '+(a.tags||'')).toLowerCase();
   hearts(); draw();
 }
-function match(a,skip){return (skip=='kind'||!F.kind||a.kind==F.kind)&&(skip=='group'||!F.group||a.group==F.group)&&(!F.rig||a.rig)&&(!F.clip||a.clips?.length)&&(skip=='slot'||!F.slot||a.slot==F.slot)&&(!F.fav||inList(a))}
+const fromOthers=a=>a.late&&!a.id.startsWith('nv-');      // ready to get now; NVIDIA's are only on request
+function match(a,skip){return (skip=='kind'||!F.kind||a.kind==F.kind)&&(skip=='group'||!F.group||a.group==F.group)&&(!F.rig||a.rig)&&(!F.clip||a.clips?.length)&&(!F.free||fromOthers(a))&&(skip=='slot'||!F.slot||a.slot==F.slot)&&(!F.fav||inList(a))}
 function draw(){
   const w=$('#q').value.toLowerCase().split(/\s+/).filter(Boolean), found=all.filter(a=>w.every(x=>a.s.includes(x)));
   hits=found.filter(a=>match(a));
   const by=$('#sort').value, score=a=>(w.length&&w.every(x=>a.t.includes(x))?0:10)+(w.length&&a.title.toLowerCase().startsWith(w[0])?0:5)+KINDS.indexOf(a.kind)/10+(a.late?3:0);
-  const S={best:(a,b)=>a._-b._,name:(a,b)=>a.title.localeCompare(b.title,'en',{numeric:true}),big:(a,b)=>b.bytes-a.bytes,tri:(a,b)=>(b.tri||0)-(a.tri||0),light:(a,b)=>(a.tri||1e12)-(b.tri||1e12)};
+  const S={best:(a,b)=>a._-b._,name:(a,b)=>a.title.localeCompare(b.title,'en',{numeric:true}),big:(a,b)=>(b.bytes||0)-(a.bytes||0),tri:(a,b)=>(b.tri||0)-(a.tri||0),light:(a,b)=>(a.tri||1e12)-(b.tri||1e12)};
   if(by=='best') for(const a of hits) a._=score(a);
   hits.sort(S[by]); shown=0; $('#grid').innerHTML=''; phoneView(); scrollTo0(0);
   bar(); $('#count').textContent=hits.length?N(hits.length)+(hits.length==1?' asset':' assets'):F.fav&&!w.length?'No favorites yet.':all.length?'Nothing matches. Try fewer words, or clear a filter.':'Loading';
@@ -229,11 +231,11 @@ function side(found){
   const n=(f,k)=>{const c={};for(const a of found)if(match(a,f))c[a[k]]=(c[a[k]]||0)+1;return c};
   const b=(f,v,t,c)=>`<button data-f="${f}" data-v="${E(v)}" aria-pressed="${F[f]===v}" title="${E(t)}"><span>${E(t)}</span><span>${N(c||0)}</span></button>`;
   const k=n('kind','kind'),p=n('group','group');
-  $('#side').innerHTML='<div class="types"><h2>Type</h2>'+KINDS.filter(x=>k[x]||F.kind==x).map(x=>b('kind',x,PLURAL[x]||x,k[x])).join('')
+  $('#side').innerHTML='<div class="types">'+(all.some(fromOthers)?'<h2>New</h2>'+b('free',true,'Free from other makers',found.filter(a=>match(a)&&fromOthers(a)).length):'')+'<h2>Type</h2>'+KINDS.filter(x=>k[x]||F.kind==x).map(x=>b('kind',x,PLURAL[x]||x,k[x])).join('')
    +'<h2>3D models that are</h2>'+b('rig',true,'Rigged',found.filter(a=>match(a)&&a.rig).length)+b('clip',true,'Animated',found.filter(a=>match(a)&&a.clips?.length).length)+'</div>'
    +'<h2>Collection</h2>'+Object.entries(p).sort((x,y)=>y[1]-x[1]).map(([x,c])=>b('group',x,x,c)+(F.group===x?types(found,b):'')).join('');
 }
-function pick(b){const f=b.dataset.f;if(f=='all')return reset();if(f=='rig'||f=='clip')F[f]=!F[f];else F[f]=F[f]==b.dataset.v?'':b.dataset.v;if(f==COL)F.slot='';return f}
+function pick(b){const f=b.dataset.f;if(f=='all')return reset();if(f=='rig'||f=='clip'||f=='free')F[f]=!F[f];else F[f]=F[f]==b.dataset.v?'':b.dataset.v;if(f==COL)F.slot='';return f}
 $('#chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=$('#chips').scrollLeft,f=b.dataset.f;if(pick(b)){draw();$('#chips').scrollLeft=f==COL?0:x;[...$('#chips').children].find(o=>o.dataset.f==f&&o.dataset.v==b.dataset.v)?.focus({preventScroll:true})}};
 $('#shelves').onclick=e=>{const b=e.target.closest('.shelf>button');if(b){pick(b);draw()}else tap(e)};
 const sheet=$('#sheet'); function shutSheet(){if(sheet.open)sheet.close()}
@@ -284,12 +286,12 @@ async function open(id){
   const a=cur=await r.json(), D=a.detail, url=i=>D[i].path.startsWith('release:')?BIG+D[i].path.slice(8).split('/').map(encodeURIComponent).join('/'):AT(lite)+D[i].path.split('/').map(encodeURIComponent).join('/'), at=re=>D.findIndex(d=>re.test(d.path)), m=D.findIndex(d=>M3.test(d.in||d.path)), live=D.map((d,i)=>i).filter(i=>/\.(glb|vrm)$/i.test(D[i].path)&&!D[i].path.startsWith('release:'));
   const vid=at(/\.(mp4|webm|mov|mkv)$/i), pic=at(/\.(gif)$/i)>=0?at(/\.gif$/i):at(/\.(png|jpe?g|webp)$/i), snd=D.map((d,i)=>i).filter(i=>/\.(wav|mp3|ogg|flac)$/i.test(D[i].path));
   let stage=vid>=0?`<video controls preload="metadata" src="${url(vid)}"></video>`:a.kind!='3D model'&&pic>=0?`<img alt="${E(a.title)}" src="${url(pic)}">`:lite?.pic?`<img alt="${E(a.title)}" src="${AT(lite)}pics/${encodeURIComponent(id)}.webp">`:snd.length?'':'No preview';
-  if(live.length||a.ph==2) stage+=`<button class="btn main" id="spin">View in 3D</button>`;
+  if(live.length||a.ph==2||a.v) stage+=`<button class="btn main" id="spin">View in 3D</button>`;
   const others=D.map((d,i)=>i).filter(i=>i!=m&&M3.test(D[i].path)&&D[i].triangles);
   box.innerHTML=`<div class="top"><div><h2 id="ttl">${E(a.title)}</h2><p>${E(a.kind)} · ${E(a.group)}</p>${/^https?:/.test(a.link||'')?`<p><a href="${E(a.link)}" target="_blank" rel="noopener">Open the source</a></p>`:''}</div><button class="btn fav" style="margin-left:auto" data-fav="${E(a.id)}" aria-pressed="false">${HEART}<span></span></button><button class="btn" id="shut">Close</button></div><div class="in">
   ${stage?`<div id="stage">${stage}</div>`:''}<div id="clips" class="chips" style="margin-top:10px"></div>
   ${snd.slice(0,12).map(i=>`<small>${E(D[i].path.split('/').pop())}</small><audio controls preload="none" src="${url(i)}"></audio>`).join('')}
-  <div class="row">${D.length?`<a class="btn main" download href="${E(url(0))}">Download${D.length>1?' '+E(D[0].path.split(/[/:]/).pop()):''}</a>`:`${(a.dl||[]).map((x,i)=>`<a class="btn${i?'':' main'}" href="${E(x[1])}" rel="noopener">${i?'':'Download '}${E(x[0])}${x[2]?' ('+size(x[2])+')':''}</a>`).join('')}${a.key&&a.ph?`<button class="btn main" id="zip">Download</button>`:''}<a class="btn${a.dl?.length||a.key?'':' main'}" href="${E(a.source)}" rel="noopener" target="_blank">${a.slot=='Pack'?'Get the whole pack':a.dl?.length||a.key?'Open its own page':'Get it free from the maker'}</a>`}<button class="btn" id="copy">Copy for an AI</button></div>
+  <div class="row">${D.length?`<a class="btn main" download href="${E(url(0))}">Download${D.length>1?' '+E(D[0].path.split(/[/:]/).pop()):''}</a>`:`${(a.dl||[]).map((x,i)=>`<a class="btn${i?'':' main'}" href="${E(x[1])}" rel="noopener">${i?'':'Download '}${E(x[0])}${x[2]?' ('+size(x[2])+')':''}</a>`).join('')}${a.key&&a.ph||a.z?`<button class="btn main" id="zip">Download</button>`:''}<a class="btn${a.dl?.length||a.key||a.z?'':' main'}" href="${E(a.source)}" rel="noopener" target="_blank">${a.slot=='Pack'?'Get the whole pack':a.dl?.length||a.key||a.z?'Open its own page':'Get it free from the maker'}</a>`}<button class="btn" id="copy">Copy for an AI</button></div>
   ${a.about?`<p>${E(a.about)}</p>`:''}
   <dl>${row('Licence',a.use)}${a.licUrl?`<dt>Licence text</dt><dd><a href="${E(a.licUrl)}" rel="noopener" target="_blank">${E(a.licUrl)}</a></dd>`:''}${a.author?`<dt>Made by</dt><dd>${a.authorUrl?`<a href="${E(a.authorUrl)}" rel="noopener" target="_blank">${E(a.author)}</a>`:E(a.author)}</dd>`:''}${a.source?`<dt>Source</dt><dd><a href="${E(a.source)}" rel="noopener" target="_blank">${E(a.source)}</a></dd>`:''}${row('Type',a.slot)}${row('Wearing',a.wearing)}${row('Total size',a.bytes?size(a.bytes):'')}</dl>
   ${m>=0?`<h3>Model details${D.length>1?' ('+E((D[m].in||D[m].path).split('/').pop())+')':''}</h3>${D[m].problem?`<p>This file could not be read: ${E(D[m].problem)}</p>`:model(D[m],D.find((d,i)=>i!=m&&/_game\.\w+$/.test(d.path))?.path.split('/').pop())}`:''}
@@ -299,9 +301,10 @@ async function open(id){
   if(phone.matches&&lite){const like=all.filter(x=>x!=lite&&x[COL]==lite[COL]&&(!lite.slot||x.slot==lite.slot)),at=all.indexOf(lite),k=like.findIndex(x=>all.indexOf(x)>at),l=[...like.slice(Math.max(k,0)),...like.slice(0,Math.max(k,0))].slice(0,30);if(l.length){box.querySelector('.in').insertAdjacentHTML('beforeend',`<h3>More like this</h3><div id="grid2">${l.map(tile).join('')}</div>`);$('#grid2').onclick=tap}}
   $('#shut').onclick=()=>box.close();
   $('#copy').onclick=async()=>{const d=D[m]||{},f=[];if(d.triangles)f.push(N(d.triangles)+' triangles');if(d.rigged)f.push(`rigged, ${d.bones} bones`);if(d.size_m)f.push(metres(d.size_m.tall)+' tall');if(d.clips?.length)f.push('animations: '+d.clips.map(c=>c.name).join(', '));
-    const t=`Use the free asset "${a.title}" (${a.kind.toLowerCase()}).\nDownload:\n${D.slice(0,8).map((d,i)=>new URL(url(i),location.href).href).join('\n')||[...(a.dl||[]).map(x=>x[1]),a.key&&a.ph?'https://api.polyhaven.com/files/'+a.key:'',a.source].filter(Boolean).join('\n')}\n${f.length?'Details: '+f.join('; ')+'\n':''}${a.about?'About: '+a.about+'\n':''}Licence: ${a.use}${a.author?'\nCredit: '+a.author+' '+a.source:''}`;
+    const t=`Use the free asset "${a.title}" (${a.kind.toLowerCase()}).\nDownload:\n${D.slice(0,8).map((d,i)=>new URL(url(i),location.href).href).join('\n')||[...(a.dl||[]).map(x=>x[1]),a.key&&a.ph?'https://api.polyhaven.com/files/'+a.key:'',...(a.z||[]).map(x=>x[1]),a.source].filter(Boolean).join('\n')}\n${f.length?'Details: '+f.join('; ')+'\n':''}${a.about?'About: '+a.about+'\n':''}Licence: ${a.use}${a.author?'\nCredit: '+a.author+' '+a.source:''}`;
     try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into any AI chat.')}catch{toast('The browser blocked copying')}};
-  if(a.key&&a.ph) $('#zip').onclick=()=>zip(a,$('#zip'));
+  if(a.key&&a.ph||a.z) $('#zip').onclick=()=>zip(a,$('#zip'));
+  if(a.v) $('#spin').onclick=()=>view([[a.title,...a.v]]);
   if(a.ph==2) $('#spin').onclick=async()=>{const b=$('#spin');b.disabled=true;b.textContent='Loading';try{const g=(await haven(a.key)).gltf,q=(g['1k']||Object.values(g)[0]).gltf;view([[a.title,q.url,Object.values(q.include).reduce((n,x)=>n+x.size,q.size),q.include]])}catch{b.disabled=false;b.textContent='View in 3D';toast('Poly Haven did not answer. Try again in a moment.')}};
   if(live.length) $('#spin').onclick=()=>view(live.map(i=>[D[i].path.split('/').pop(),url(i),D[i].bytes]));
 }
@@ -310,8 +313,9 @@ const CRC=Array.from({length:256},(_,n)=>{for(let k=8;k--;)n=n&1?0xedb88320^n>>>
 async function zip(a,b){      // a plain zip without squeezing, made on this device from the maker's own files
   const was=b.textContent;b.disabled=true;
   try{
-    const f=await haven(a.key),at=x=>x['1k']||x['2k']||Object.values(x)[0],list=[];
-    if(a.ph==2){const q=at(f.gltf).gltf;list.push([q.url.split('/').pop(),q.url]);for(const [n,x] of Object.entries(q.include))list.push([n,x.url])}
+    const f=a.z?0:await haven(a.key),at=x=>x['1k']||x['2k']||Object.values(x)[0],list=[];
+    if(a.z)list.push(...a.z);
+    else if(a.ph==2){const q=at(f.gltf).gltf;list.push([q.url.split('/').pop(),q.url]);for(const [n,x] of Object.entries(q.include))list.push([n,x.url])}
     else for(const [m,x] of Object.entries(f)){if(['blend','gltf','mtlx','usd','fbx','nor_dx'].includes(m))continue;const q=at(x),y=q?.jpg||q?.png;if(y?.url)list.push([y.url.split('/').pop(),y.url])}
     if(!list.length)throw 'empty';
     const out=[],dir=[];let pos=0,n=0,T8=new TextEncoder();
@@ -323,12 +327,12 @@ async function zip(a,b){      // a plain zip without squeezing, made on this dev
       out.push(h,nm,d);dir.push(e,nm);pos+=30+nm.length+d.length;
     }
     const w=dir.reduce((s,x)=>s+x.byteLength,0),z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x504b0506);z.setUint16(8,list.length,true);z.setUint16(10,list.length,true);z.setUint32(12,w,true);z.setUint32(16,pos,true);
-    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([...out,...dir,z],{type:'application/zip'}));l.download=a.key+'.zip';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),6e4);
+    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([...out,...dir,z],{type:'application/zip'}));l.download=(a.key||a.id)+'.zip';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),6e4);
   }catch(e){console.error(e);toast('The download did not work. Open its own page instead.')}
   b.disabled=false;b.textContent=was;
 }
 async function view(files,n=0){
-  stop?.(); const st=$('#stage'), [name,src,bytes,inc]=files[n]; st.innerHTML=`Loading ${E(name)} (${size(bytes)})`; $('#clips').innerHTML='';
+  stop?.(); const st=$('#stage'), [name,src,bytes,inc]=files[n]; st.innerHTML=`Loading ${E(name)}${bytes?` (${size(bytes)})`:''}`; $('#clips').innerHTML='';
   try{
     const T=await import('three'),{GLTFLoader}=await import('./three/GLTFLoader.js'),{OrbitControls}=await import('./three/OrbitControls.js'); let dead=false,raf; stop=()=>dead=true;
     const g=await new GLTFLoader(inc?new T.LoadingManager().setURLModifier(u=>inc[decodeURIComponent(u.slice(src.lastIndexOf('/')+1))]?.url||u):undefined).loadAsync(src); if(dead||!st.isConnected) return;
